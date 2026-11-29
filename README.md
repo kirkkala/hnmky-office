@@ -4,7 +4,7 @@ Helper tools for the HNMKY office. The home page lists the tools. The only tool 
 
 ## Games
 
-`/games` reads an eLSA CSV (semicolon-separated) and builds a sheet for the office. The preview can show 10, 25, or 100 rows when the file is larger than that, or every row. Download always saves every row as `hnmky-office.xlsx`.
+`/games` reads an eLSA CSV (semicolon-separated) and builds a sheet for the office. The preview can show 10, 25, or 100 rows when the file is larger than that, or every row. Download always saves every row, in a file named with the current date and time, such as `ottelulista-2026-11-29_13-25.xlsx`.
 
 Output columns, in order:
 

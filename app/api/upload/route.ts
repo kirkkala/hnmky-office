@@ -7,7 +7,7 @@ export function POST(request: Request) {
     (rows) =>
       new Response(new Uint8Array(workbookFromRows(rows)), {
         headers: {
-          "Content-Disposition": 'attachment; filename="hnmky-office.xlsx"',
+          "Content-Disposition": 'attachment; filename="ottelulista.xlsx"',
           "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         },
       })

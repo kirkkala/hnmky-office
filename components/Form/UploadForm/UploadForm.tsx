@@ -29,6 +29,13 @@ const buildFormData = (file: File): FormData => {
   return formData
 }
 
+// Download name with the local date and time, e.g. ottelulista-2026-11-29_13-25.xlsx
+const downloadFileName = (now = new Date()): string => {
+  const pad = (value: number) => String(value).padStart(2, "0")
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return `ottelulista-${date}_${pad(now.getHours())}-${pad(now.getMinutes())}.xlsx`
+}
+
 type PreviewState =
   | { status: "idle" }
   | { status: "loading" }
@@ -101,7 +108,7 @@ export default function UploadForm() {
       const url = window.URL.createObjectURL(await response.blob())
       const link = document.createElement("a")
       link.href = url
-      link.download = "hnmky-office.xlsx"
+      link.download = downloadFileName()
       document.body.appendChild(link)
       link.click()
       window.URL.revokeObjectURL(url)
