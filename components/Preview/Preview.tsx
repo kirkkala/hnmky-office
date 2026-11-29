@@ -12,28 +12,17 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup"
 import Typography from "@mui/material/Typography"
 import { useState } from "react"
 
+import type { OfficeRow } from "@/utils/excel"
+
 const PREVIEW_LIMITS = [10, 25, 100] as const
 type PreviewLimit = (typeof PREVIEW_LIMITS)[number] | "all"
 
-interface PreviewProps {
-  rows: Record<string, unknown>[]
-  total: number
-}
-
-function cellText(value: unknown): string {
-  if (value == null) return ""
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return String(value)
-  }
-  return JSON.stringify(value)
-}
-
-export default function Preview({ rows, total }: PreviewProps) {
+export default function Preview({ rows }: { rows: OfficeRow[] }) {
   const [limit, setLimit] = useState<PreviewLimit>(10)
 
   if (!rows.length) return null
 
-  const columns = Object.keys(rows[0])
+  const columns = Object.keys(rows[0]) as (keyof OfficeRow)[]
   const choices = PREVIEW_LIMITS.filter((option) => option < rows.length)
   const active = choices.some((option) => option === limit) ? limit : "all"
   const visibleRows = active === "all" ? rows : rows.slice(0, active)
@@ -51,7 +40,7 @@ export default function Preview({ rows, total }: PreviewProps) {
       }}
     >
       <Typography variant="h2" sx={{ mb: 1.5, display: "flex", alignItems: "center", gap: 1 }}>
-        <PreviewIcon /> Esikatselu, {visibleRows.length}/{total} riviä
+        <PreviewIcon /> Esikatselu, {visibleRows.length}/{rows.length} riviä
       </Typography>
       {choices.length > 0 && (
         <Box sx={{ mb: 1.5, display: "flex", alignItems: "center", gap: 1.5 }}>
@@ -91,7 +80,7 @@ export default function Preview({ rows, total }: PreviewProps) {
               // biome-ignore lint/suspicious/noArrayIndexKey: sheet rows have no stable id
               <TableRow key={index} hover>
                 {columns.map((column) => (
-                  <TableCell key={column}>{cellText(row[column])}</TableCell>
+                  <TableCell key={column}>{row[column]}</TableCell>
                 ))}
               </TableRow>
             ))}

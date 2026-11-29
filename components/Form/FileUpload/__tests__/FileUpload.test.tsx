@@ -2,19 +2,16 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 import FileUpload from "../FileUpload"
 
-const createMockFile = (name: string, size = 1024) =>
-  new File(["x".repeat(size)], name, {
-    type: "text/csv",
-  })
+const createMockFile = (name: string, type = "text/csv") => new File(["x"], name, { type })
 
 describe("FileUpload", () => {
   it("renders an accessible file input", () => {
-    render(<FileUpload label="eLSA excel tiedosto" files={[]} onFilesChange={vi.fn()} />)
-    expect(screen.getByLabelText("eLSA excel tiedosto")).toBeInTheDocument()
+    render(<FileUpload label="eLSA-tiedosto" file={null} onFileChange={vi.fn()} />)
+    expect(screen.getByLabelText("eLSA-tiedosto")).toBeInTheDocument()
   })
 
-  it("shows dropzone instructions when no files", () => {
-    render(<FileUpload files={[]} onFilesChange={vi.fn()} />)
+  it("shows dropzone instructions when there is no file", () => {
+    render(<FileUpload file={null} onFileChange={vi.fn()} />)
     expect(
       screen.getByText("Pudota eLSA:n .csv -tiedosto tai klikkaa valitaksesi")
     ).toBeInTheDocument()
@@ -22,49 +19,50 @@ describe("FileUpload", () => {
   })
 
   it("displays the uploaded file", () => {
-    render(<FileUpload files={[createMockFile("test.csv")]} onFilesChange={vi.fn()} />)
+    render(<FileUpload file={createMockFile("test.csv")} onFileChange={vi.fn()} />)
 
     expect(screen.getByText("test.csv")).toBeInTheDocument()
     expect(screen.getByText("Tiedosto lisätty")).toBeInTheDocument()
   })
 
-  it("calls onFilesChange when a file is selected", async () => {
-    const onFilesChange = vi.fn()
-    render(<FileUpload files={[]} onFilesChange={onFilesChange} />)
-
-    fireEvent.change(screen.getByTestId("file-input"), {
-      target: { files: [createMockFile("test.csv")] },
-    })
-
-    await waitFor(() => {
-      expect(onFilesChange).toHaveBeenCalled()
-    })
-  })
-
   it("removes the file", () => {
-    const onFilesChange = vi.fn()
-    const file = createMockFile("test.csv")
-    render(<FileUpload files={[file]} onFilesChange={onFilesChange} />)
+    const onFileChange = vi.fn()
+    render(<FileUpload file={createMockFile("test.csv")} onFileChange={onFileChange} />)
 
-    const chip = screen.getByText("test.csv").closest(".MuiChip-root")
-    const deleteIcon = chip?.querySelector(".MuiChip-deleteIcon")
-    expect(deleteIcon).toBeInTheDocument()
+    const deleteIcon = screen
+      .getByText("test.csv")
+      .closest(".MuiChip-root")
+      ?.querySelector(".MuiChip-deleteIcon")
     if (!deleteIcon) throw new Error("delete icon missing")
     fireEvent.click(deleteIcon)
 
-    expect(onFilesChange).toHaveBeenCalledWith([])
+    expect(onFileChange).toHaveBeenCalledWith(null)
   })
 
   it("replaces the file when another one is chosen", async () => {
-    const onFilesChange = vi.fn()
-    render(<FileUpload files={[createMockFile("old.csv")]} onFilesChange={onFilesChange} />)
+    const onFileChange = vi.fn()
+    render(<FileUpload file={createMockFile("old.csv")} onFileChange={onFileChange} />)
 
     fireEvent.change(screen.getByTestId("file-input"), {
       target: { files: [createMockFile("new.csv")] },
     })
 
     await waitFor(() => {
-      expect(onFilesChange).toHaveBeenCalledWith([expect.objectContaining({ name: "new.csv" })])
+      expect(onFileChange).toHaveBeenCalledWith(expect.objectContaining({ name: "new.csv" }))
     })
+  })
+
+  it("keeps the current file and explains when a wrong file type is chosen", async () => {
+    const onFileChange = vi.fn()
+    render(<FileUpload file={createMockFile("old.csv")} onFileChange={onFileChange} />)
+
+    fireEvent.change(screen.getByTestId("file-input"), {
+      target: { files: [createMockFile("kuva.png", "image/png")] },
+    })
+
+    expect(
+      await screen.findByText("Lisää yksi .csv -tiedosto. Ei lisätty: kuva.png")
+    ).toBeInTheDocument()
+    expect(onFileChange).not.toHaveBeenCalled()
   })
 })

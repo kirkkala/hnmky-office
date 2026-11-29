@@ -3,76 +3,102 @@
 import Alert from "@mui/material/Alert"
 import AlertTitle from "@mui/material/AlertTitle"
 import Box from "@mui/material/Box"
+import CircularProgress from "@mui/material/CircularProgress"
 import Typography from "@mui/material/Typography"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
-import { API_CONVERSION_FAILED, API_FILE_MISSING } from "@/utils/error"
+import { API_CONNECTION_FAILED, API_CONVERSION_FAILED } from "@/utils/error"
+import type { OfficeRow } from "@/utils/excel"
 
 import Preview from "../../Preview/Preview"
 import Button from "../Button/Button"
 import FileUpload from "../FileUpload/FileUpload"
 
-interface PreviewResponse {
-  total: number
-  data: Record<string, unknown>[]
+// JSON body of the API routes; null when the server answered with something else
+interface ApiResponse {
+  data?: OfficeRow[]
   message?: string
 }
 
-export default function UploadForm() {
-  const [files, setFiles] = useState<File[]>([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState("")
-  const [preview, setPreview] = useState<PreviewResponse | null>(null)
+const readJson = (response: Response): Promise<ApiResponse | null> =>
+  (response.json() as Promise<ApiResponse>).catch(() => null)
 
-  const fetchPreview = async (nextFiles: File[]): Promise<void> => {
-    const file = nextFiles[0]
-    if (!file) {
-      setPreview(null)
-      setError("")
+const buildFormData = (file: File): FormData => {
+  const formData = new FormData()
+  formData.append("files", file)
+  return formData
+}
+
+type PreviewState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "ready"; rows: OfficeRow[] }
+  | { status: "error"; message: string }
+
+export default function UploadForm() {
+  const [file, setFile] = useState<File | null>(null)
+  const [preview, setPreview] = useState<PreviewState>({ status: "idle" })
+  const [downloadError, setDownloadError] = useState("")
+  const [downloading, setDownloading] = useState(false)
+  // The preview request in flight, so a newer one (or removing the file) can cancel it
+  const previewRequest = useRef<AbortController | null>(null)
+
+  const error = preview.status === "error" ? preview.message : downloadError
+
+  const handleFileChange = async (nextFile: File | null): Promise<void> => {
+    // Only the latest request may update the preview, so answers can't arrive out of order
+    previewRequest.current?.abort()
+    setFile(nextFile)
+    setDownloadError("")
+
+    if (!nextFile) {
+      setPreview({ status: "idle" })
       return
     }
 
-    setError("")
+    const request = new AbortController()
+    previewRequest.current = request
+    setPreview({ status: "loading" })
 
+    let result: PreviewState
     try {
-      const formData = new FormData()
-      formData.append("files", file)
+      const response = await fetch("/api/preview", {
+        method: "POST",
+        body: buildFormData(nextFile),
+        signal: request.signal,
+      })
+      const body = await readJson(response)
 
-      const response = await fetch("/api/preview", { method: "POST", body: formData })
-      const data = (await response.json()) as PreviewResponse
+      result =
+        response.ok && body?.data
+          ? { status: "ready", rows: body.data }
+          : { status: "error", message: body?.message || API_CONNECTION_FAILED }
+    } catch {
+      // fetch itself failed, e.g. no network connection
+      result = { status: "error", message: API_CONNECTION_FAILED }
+    }
 
-      if (!response.ok) {
-        throw new Error(data.message || "Tiedoston lukeminen epäonnistui")
-      }
-
-      setPreview(data)
-    } catch (err) {
-      setPreview(null)
-      setError(err instanceof Error ? err.message : "Tiedoston lukeminen epäonnistui")
+    if (!request.signal.aborted) {
+      setPreview(result)
     }
   }
 
   const handleDownload = async (event: React.SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
-    setLoading(true)
-    setError("")
+    if (!file) return
+
+    setDownloading(true)
+    setDownloadError("")
 
     try {
-      const file = files[0]
-      if (!file) throw new Error(API_FILE_MISSING)
-
-      const formData = new FormData()
-      formData.append("files", file)
-
-      const response = await fetch("/api/upload", { method: "POST", body: formData })
+      const response = await fetch("/api/upload", { method: "POST", body: buildFormData(file) })
 
       if (!response.ok) {
-        const errorData = (await response.json()) as { message?: string }
-        throw new Error(errorData.message || API_CONVERSION_FAILED)
+        setDownloadError((await readJson(response))?.message || API_CONVERSION_FAILED)
+        return
       }
 
-      const blob = await response.blob()
-      const url = window.URL.createObjectURL(blob)
+      const url = window.URL.createObjectURL(await response.blob())
       const link = document.createElement("a")
       link.href = url
       link.download = "hnmky-office.xlsx"
@@ -80,10 +106,11 @@ export default function UploadForm() {
       link.click()
       window.URL.revokeObjectURL(url)
       link.remove()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : API_CONVERSION_FAILED)
+    } catch {
+      // fetch itself failed, e.g. no network connection
+      setDownloadError(API_CONNECTION_FAILED)
     } finally {
-      setLoading(false)
+      setDownloading(false)
     }
   }
 
@@ -94,11 +121,8 @@ export default function UploadForm() {
       </Typography>
 
       <FileUpload
-        files={files}
-        onFilesChange={(nextFiles) => {
-          setFiles(nextFiles)
-          void fetchPreview(nextFiles)
-        }}
+        file={file}
+        onFileChange={(nextFile) => void handleFileChange(nextFile)}
         label="eLSA-tiedosto"
       />
 
@@ -109,15 +133,23 @@ export default function UploadForm() {
         </Alert>
       )}
 
-      {preview?.data && !error && (
+      {preview.status === "loading" && (
+        <Alert severity="info" icon={<CircularProgress size={20} />}>
+          Luetaan tiedostoa…
+        </Alert>
+      )}
+
+      {preview.status === "ready" && (
         <>
-          <Alert severity="success" sx={{ mb: 2 }}>
-            Luettu {preview.total} {preview.total === 1 ? "rivi" : "riviä"}.
-          </Alert>
-          <Preview rows={preview.data} total={preview.total} />
+          {!error && (
+            <Alert severity="success" sx={{ mb: 2 }}>
+              Luettu {preview.rows.length} {preview.rows.length === 1 ? "rivi" : "riviä"}.
+            </Alert>
+          )}
+          <Preview rows={preview.rows} />
           <Box component="form" onSubmit={(event) => void handleDownload(event)} sx={{ mt: 3 }}>
-            <Button type="submit" disabled={loading}>
-              {loading ? "Käsitellään..." : "Lataa muunnettu Excel"}
+            <Button type="submit" disabled={downloading}>
+              {downloading ? "Käsitellään..." : "Lataa muunnettu Excel"}
             </Button>
           </Box>
         </>

@@ -3,31 +3,32 @@
 import CheckCircleIcon from "@mui/icons-material/CheckCircle"
 import CloseIcon from "@mui/icons-material/Close"
 import CloudUploadIcon from "@mui/icons-material/CloudUpload"
+import Alert from "@mui/material/Alert"
 import Box from "@mui/material/Box"
 import Chip from "@mui/material/Chip"
 import FormControl from "@mui/material/FormControl"
 import Typography from "@mui/material/Typography"
-import { useCallback } from "react"
-import { useDropzone } from "react-dropzone"
+import { useState } from "react"
+import { type FileRejection, useDropzone } from "react-dropzone"
 
 interface FileUploadProps {
   label?: string
-  files: File[]
-  onFilesChange: (files: File[]) => void
+  file: File | null
+  onFileChange: (file: File | null) => void
 }
 
-export default function FileUpload({
-  files,
-  onFilesChange,
-  label,
-}: FileUploadProps): React.ReactElement {
-  const onDrop = useCallback(
-    (acceptedFiles: File[]) => {
-      const file = acceptedFiles[0]
-      onFilesChange(file ? [file] : [])
-    },
-    [onFilesChange]
-  )
+export default function FileUpload({ file, onFileChange, label }: FileUploadProps) {
+  // Tells the user why the files they picked were left out
+  const [skippedNotice, setSkippedNotice] = useState("")
+
+  const onDrop = (acceptedFiles: File[], rejections: FileRejection[]) => {
+    const names = rejections.map((rejection) => rejection.file.name).join(", ")
+    setSkippedNotice(names ? `Lisää yksi .csv -tiedosto. Ei lisätty: ${names}` : "")
+
+    if (acceptedFiles.length > 0) {
+      onFileChange(acceptedFiles[0])
+    }
+  }
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -38,8 +39,6 @@ export default function FileUpload({
     },
     multiple: false,
   })
-
-  const hasFile = files.length > 0
 
   return (
     <FormControl fullWidth>
@@ -59,14 +58,14 @@ export default function FileUpload({
           borderRadius: 1,
           cursor: "pointer",
           transition: "all 0.2s ease",
-          borderColor: isDragActive ? "primary.main" : hasFile ? "success.main" : "divider",
+          borderColor: isDragActive ? "primary.main" : file ? "success.main" : "divider",
           bgcolor: isDragActive ? "action.hover" : "transparent",
           "&:hover": { bgcolor: "action.hover" },
         }}
       >
         <input {...getInputProps({ id: "file" })} data-testid="file-input" aria-label={label} />
 
-        {hasFile ? (
+        {file ? (
           <CheckCircleIcon sx={{ fontSize: 40, color: "success.main" }} />
         ) : (
           <CloudUploadIcon
@@ -77,41 +76,43 @@ export default function FileUpload({
         <Typography
           variant="body1"
           sx={{
-            color: isDragActive ? "primary.main" : hasFile ? "success.main" : "text.secondary",
+            color: isDragActive ? "primary.main" : file ? "success.main" : "text.secondary",
             textAlign: "center",
             mb: 0,
           }}
         >
           {isDragActive
             ? "Pudota tiedosto tähän..."
-            : hasFile
+            : file
               ? "Tiedosto lisätty"
               : "Pudota eLSA:n .csv -tiedosto tai klikkaa valitaksesi"}
         </Typography>
 
-        {hasFile ? (
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, justifyContent: "center" }}>
-            {files.map((file) => (
-              <Chip
-                key={file.name}
-                label={file.name}
-                size="small"
-                color="success"
-                onDelete={(event) => {
-                  event.stopPropagation()
-                  onFilesChange(files.filter((item) => item.name !== file.name))
-                }}
-                deleteIcon={<CloseIcon fontSize="small" />}
-                aria-label={`Poista ${file.name}`}
-              />
-            ))}
-          </Box>
+        {file ? (
+          <Chip
+            label={file.name}
+            size="small"
+            color="success"
+            onDelete={(event: React.MouseEvent) => {
+              event.stopPropagation()
+              setSkippedNotice("")
+              onFileChange(null)
+            }}
+            deleteIcon={<CloseIcon fontSize="small" />}
+            aria-label={`Poista ${file.name}`}
+          />
         ) : (
           <Typography variant="caption" color="text.secondary" sx={{ mb: 0 }}>
             Tuetut tiedostomuodot: .csv
           </Typography>
         )}
       </Box>
+
+      {skippedNotice && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {skippedNotice}
+        </Alert>
+      )}
     </FormControl>
   )
 }

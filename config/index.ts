@@ -15,4 +15,4 @@ const TOOLS = [
 
 const PAGES = [{ path: "/", label: "Etusivu" }] as const
 
-export { SITE_CONFIG, TOOLS, PAGES }
+export { PAGES, SITE_CONFIG, TOOLS }

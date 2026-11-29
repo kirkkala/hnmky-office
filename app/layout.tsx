@@ -1,7 +1,8 @@
 import type { Metadata } from "next"
 
+import Layout from "../components/Layout/Layout"
 import { SITE_CONFIG } from "../config"
-import { ThemeRegistry } from "../theme"
+import ThemeRegistry from "../theme/ThemeRegistry"
 
 export const metadata: Metadata = {
   title: {
@@ -19,7 +20,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fi">
       <body>
-        <ThemeRegistry>{children}</ThemeRegistry>
+        <ThemeRegistry>
+          <Layout>{children}</Layout>
+        </ThemeRegistry>
       </body>
     </html>
   )

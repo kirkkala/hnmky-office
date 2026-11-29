@@ -4,7 +4,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   agentRules: false,
   compiler: {
-    removeConsole: process.env.NODE_ENV === "production",
+    // Keep console.error/warn so API route failures show up in the Vercel logs
+    removeConsole: process.env.NODE_ENV === "production" ? { exclude: ["error", "warn"] } : false,
   },
   productionBrowserSourceMaps: false,
   poweredByHeader: false,

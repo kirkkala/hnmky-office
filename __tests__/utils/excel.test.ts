@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx"
 
-import { OUTPUT_COLUMNS, transformBuffer, workbookFromSheet } from "@/utils/excel"
+import { OUTPUT_COLUMNS, transformBuffer, workbookFromRows } from "@/utils/excel"
 
 function toBuffer(csv: string): Buffer {
   return Buffer.from(csv, "latin1")
@@ -18,31 +18,28 @@ describe("transformBuffer", () => {
       ].join("\n")
     )
 
-    expect(transformBuffer(buffer)).toEqual({
-      sheetName: "Sheet1",
-      rows: [
-        {
-          Sarja: "19-vuotiaat pojat, SM-sarja",
-          Pvm: "9.11-15.11.2026",
-          Kello: "",
-          Kenttä: "",
-          Koti: "HNMKY/ Black",
-          Vieras: "BC Nokia",
-          JOJO: "",
-          HUOM: "",
-        },
-        {
-          Sarja: "Miesten II divisioona Eteläinen alue",
-          Pvm: "9.11-15.11.2026",
-          Kello: "",
-          Kenttä: "",
-          Koti: "HNMKY ",
-          Vieras: "Yökoris Knights",
-          JOJO: "",
-          HUOM: "",
-        },
-      ],
-    })
+    expect(transformBuffer(buffer)).toEqual([
+      {
+        Sarja: "19-vuotiaat pojat, SM-sarja",
+        Pvm: "9.11-15.11.2026",
+        Kello: "",
+        Kenttä: "",
+        Koti: "HNMKY/ Black",
+        Vieras: "BC Nokia",
+        JOJO: "",
+        HUOM: "",
+      },
+      {
+        Sarja: "Miesten II divisioona Eteläinen alue",
+        Pvm: "9.11-15.11.2026",
+        Kello: "",
+        Kenttä: "",
+        Koti: "HNMKY ",
+        Vieras: "Yökoris Knights",
+        JOJO: "",
+        HUOM: "",
+      },
+    ])
   })
 
   it("rejects an empty file", () => {
@@ -60,8 +57,9 @@ describe("transformBuffer", () => {
       `${header}\n1;19-vuotiaat pojat, SM-sarja;9.11-15.11.2026;;;;HNMKY;BC Nokia;Helsingin NMKY\n`
     )
 
-    const written = workbookFromSheet(transformBuffer(buffer))
+    const written = workbookFromRows(transformBuffer(buffer))
     const workbook = XLSX.read(written, { type: "buffer" })
+    expect(workbook.SheetNames).toEqual(["Sheet1"])
     const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], {
       header: 1,
       defval: "",
