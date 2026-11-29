@@ -7,25 +7,19 @@ import TableCell from "@mui/material/TableCell"
 import TableContainer from "@mui/material/TableContainer"
 import TableHead from "@mui/material/TableHead"
 import TableRow from "@mui/material/TableRow"
-import ToggleButton from "@mui/material/ToggleButton"
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup"
 import Typography from "@mui/material/Typography"
-import { useState } from "react"
 
 import type { OfficeRow } from "@/utils/excel"
 
-const PREVIEW_LIMITS = [10, 25, 100] as const
-type PreviewLimit = (typeof PREVIEW_LIMITS)[number] | "all"
+// Rendering stays fast well past this; the cap only guards against unusually large files
+const PREVIEW_MAX_ROWS = 1000
 
 export default function Preview({ rows }: { rows: OfficeRow[] }) {
-  const [limit, setLimit] = useState<PreviewLimit>(10)
-
   if (!rows.length) return null
 
   const columns = Object.keys(rows[0]) as (keyof OfficeRow)[]
-  const choices = PREVIEW_LIMITS.filter((option) => option < rows.length)
-  const active = choices.some((option) => option === limit) ? limit : "all"
-  const visibleRows = active === "all" ? rows : rows.slice(0, active)
+  const visibleRows = rows.slice(0, PREVIEW_MAX_ROWS)
+  const capped = visibleRows.length < rows.length
 
   return (
     <Box
@@ -40,33 +34,21 @@ export default function Preview({ rows }: { rows: OfficeRow[] }) {
       }}
     >
       <Typography variant="h2" sx={{ mb: 1.5, display: "flex", alignItems: "center", gap: 1 }}>
-        <PreviewIcon /> Esikatselu, {visibleRows.length}/{rows.length} riviä
+        <PreviewIcon /> Esikatselu, {capped && `${visibleRows.length}/`}
+        {rows.length} riviä
       </Typography>
-      {choices.length > 0 && (
-        <Box sx={{ mb: 1.5, display: "flex", alignItems: "center", gap: 1.5 }}>
-          <Typography component="span" sx={{ mb: 0, lineHeight: 1.2 }}>
-            Näytä
-          </Typography>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            value={active}
-            sx={{ "& .MuiToggleButton-root": { textTransform: "none" } }}
-            onChange={(_, next: PreviewLimit | null) => {
-              if (next !== null) setLimit(next)
-            }}
-            aria-label="Esikatselun rivimäärä"
-          >
-            {choices.map((option) => (
-              <ToggleButton key={option} value={option}>
-                {option}
-              </ToggleButton>
-            ))}
-            <ToggleButton value="all">Kaikki</ToggleButton>
-          </ToggleButtonGroup>
-        </Box>
+      {capped && (
+        <Typography color="text.secondary" sx={{ mb: 1.5 }}>
+          Esikatselussa näytetään ensimmäiset {PREVIEW_MAX_ROWS} riviä. Ladattava tiedosto sisältää
+          kaikki rivit.
+        </Typography>
       )}
-      <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 480 }}>
+      {/* Sized to the window so the heading, the table and the download button fit on screen together */}
+      <TableContainer
+        component={Paper}
+        variant="outlined"
+        sx={{ maxHeight: "max(240px, calc(100dvh - 240px))" }}
+      >
         <Table stickyHeader size="small">
           <TableHead>
             <TableRow>

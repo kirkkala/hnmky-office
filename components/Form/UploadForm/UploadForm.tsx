@@ -154,7 +154,19 @@ export default function UploadForm() {
             </Alert>
           )}
           <Preview rows={preview.rows} />
-          <Box component="form" onSubmit={(event) => void handleDownload(event)} sx={{ mt: 3 }}>
+          {/* Stays at the bottom of the window while the preview is on screen */}
+          <Box
+            component="form"
+            onSubmit={(event) => void handleDownload(event)}
+            sx={{
+              position: "sticky",
+              bottom: 0,
+              zIndex: 3,
+              mt: 1,
+              py: 2,
+              bgcolor: "background.default",
+            }}
+          >
             <Button type="submit" disabled={downloading}>
               {downloading ? "Käsitellään..." : "Lataa muunnettu Excel"}
             </Button>
